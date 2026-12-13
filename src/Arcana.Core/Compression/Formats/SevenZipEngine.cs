@@ -175,6 +175,11 @@ public class SevenZipEngine : IArchiveFormat
 
             _log.Information("Saved 7z archive to stream");
         }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            _log.Information("7z save cancelled");
+            throw;
+        }
         catch (Exception ex)
         {
             _log.Error(ex, "Failed to save 7z archive");

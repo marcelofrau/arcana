@@ -30,6 +30,23 @@ public class ArchiveCommandTests : IDisposable
         File.Exists(output).Should().BeFalse();
     }
 
+    [Fact]
+    public async Task CompressCancelledDuringPreparationPreservesDestination()
+    {
+        var source = Path.Combine(_directory, "input.txt");
+        var output = Path.Combine(_directory, "output.7z");
+        File.WriteAllText(source, "content");
+        File.WriteAllText(output, "existing");
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        var exitCode = await CompressCommand.Create()
+            .Parse([source, "-f", "7z", "-o", output]).InvokeAsync(cancellationToken: cts.Token);
+
+        exitCode.Should().Be(130);
+        File.ReadAllText(output).Should().Be("existing");
+    }
+
     [Theory]
     [InlineData("zip", CompressionFormat.Zip)]
     [InlineData("7z", CompressionFormat.SevenZip)]

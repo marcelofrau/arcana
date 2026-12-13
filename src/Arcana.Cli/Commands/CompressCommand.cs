@@ -43,6 +43,12 @@ public static class CompressCommand
                 archive = await Output.StartStatusAsync("Preparing files...",
                     _ => Task.Run(() => BuildArchive(sources!, ct), ct));
             }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                Log.Information("Compression cancelled while preparing files");
+                Output.Warning("Compression cancelled.");
+                return 130;
+            }
             catch (Exception ex)
             {
                 Log.Error(ex, "Failed to build archive: {Message}", ex.Message);
@@ -73,7 +79,8 @@ public static class CompressCommand
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
                 Log.Information("Compression cancelled");
-                throw;
+                Output.Warning("Compression cancelled.");
+                return 130;
             }
             catch (Exception ex)
             {
