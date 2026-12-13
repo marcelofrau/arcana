@@ -28,6 +28,7 @@ public class FileSplitter
 
         await using var source = File.OpenRead(sourcePath);
         var totalBytes = source.Length;
+        var totalParts = (int)Math.Clamp(totalBytes / partSize + (totalBytes % partSize == 0 ? 0 : 1), 1, int.MaxValue);
         _log.Debug("Split start: {Path} ({Size}) into {PartSize} parts", sourcePath, totalBytes, partSize);
 
         var created = new List<string>();
@@ -61,6 +62,8 @@ public class FileSplitter
                     CurrentFile = Path.GetFileName(partFile),
                     BytesProcessed = source.Position,
                     TotalBytes = totalBytes,
+                    FilesProcessed = partIndex - 1,
+                    TotalFiles = totalParts,
                     CurrentOperation = "Splitting",
                 });
                 }

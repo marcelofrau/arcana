@@ -152,19 +152,29 @@ public class VirtualFileSystem : IDisposable
     }
 
     public void AddPath(string sourcePath, string prefix = "", CancellationToken ct = default)
+        => AddPathCore(sourcePath, prefix, ct, isSelectedRoot: true);
+
+    private void AddPathCore(string sourcePath, string prefix, CancellationToken ct, bool isSelectedRoot)
     {
         ct.ThrowIfCancellationRequested();
         var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(sourcePath));
         var attributes = File.GetAttributes(full);
         if ((attributes & FileAttributes.ReparsePoint) != 0)
-            throw new IOException($"Symbolic link import is not supported: {full}");
+        {
+            if (!isSelectedRoot || (attributes & FileAttributes.Directory) == 0)
+            {
+                _log.Warning("Rejecting nested or file link during import: {Path}", full);
+                throw new IOException($"Symbolic link import is not supported: {full}");
+            }
+            _log.Information("Importing explicitly selected directory link {Path}", full);
+        }
         var entryPath = (prefix.Trim('/') + "/" + Path.GetFileName(full)).TrimStart('/');
         _log.Debug("Importing {Source} as {Entry}", full, entryPath);
         if ((attributes & FileAttributes.Directory) != 0)
         {
             var directory = AddDirectory(entryPath);
             directory.LastModified = Directory.GetLastWriteTimeUtc(full);
-            foreach (var child in Directory.EnumerateFileSystemEntries(full)) AddPath(child, entryPath, ct);
+            foreach (var child in Directory.EnumerateFileSystemEntries(full)) AddPathCore(child, entryPath, ct, isSelectedRoot: false);
         }
         else
         {

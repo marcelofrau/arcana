@@ -48,6 +48,22 @@ public class ZipEngineTests
     }
 
     [Fact]
+    public void Save_ReportsCurrentFileBeforeItIsCompleted()
+    {
+        using var output = new MemoryStream();
+        using var archive = CreateArchive(new Dictionary<string, byte[]> { ["hello.txt"] = Lorem });
+        var reports = new List<ProgressReport>();
+        _sut.Save(archive, output, new CompressionOptions { Format = CompressionFormat.Zip }, new CaptureProgress(reports));
+        reports.Should().Contain(r => r.CurrentFile == "hello.txt" && r.FilesProcessed == 0 && r.TotalFiles == 1);
+        reports.Last().FilesProcessed.Should().Be(1);
+    }
+
+    private sealed class CaptureProgress(List<ProgressReport> reports) : IProgress<ProgressReport>
+    {
+        public void Report(ProgressReport value) => reports.Add(value);
+    }
+
+    [Fact]
     public void SaveAndOpen_WithSingleFile_ShouldRoundTrip()
     {
         using var output = new MemoryStream();

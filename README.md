@@ -130,33 +130,42 @@ dotnet run --project src/Arcana.Cli -- --help
 
 ### CLI examples
 
+Release ZIPs contain two self-contained executables: `arcana.exe` (desktop) and
+`arcana-cli.exe` (command line) on Windows, or `arcana` and `arcana-cli` on Linux
+and macOS. Run the CLI from the extracted directory, or add that directory to
+your PATH. The Linux package also keeps `arcana` as a CLI alias for compatibility.
+
+The .NET runtime may extract bundled native libraries under `%TEMP%\.net` on
+Windows or `$HOME/.net` on Linux and macOS. Set `DOTNET_BUNDLE_EXTRACT_BASE_DIR`
+to change that location. Arcana also writes its normal settings and logs separately.
+
 ```shell
 # Compress into ZIP
-arcana compress release/ -o release.zip
+arcana-cli compress release/ -o release.zip
 
 # Convert to another format (zip → 7z)
-arcana convert release.zip -f 7z -o release.7z
+arcana-cli convert release.zip -f 7z -o release.7z
 
 # Extract a 7z (or any supported archive)
-arcana extract backup.7z
+arcana-cli extract backup.7z
 
 # List archive contents
-arcana list archive.zip
+arcana-cli list archive.zip
 
 # Split a file into 100 MB parts (HJSplit-compatible naming)
-arcana split movie.iso -s 100M --hjsplit -o parts/
+arcana-cli split movie.iso -s 100M --hjsplit -o parts/
 
 # Join parts back
-arcana join "parts/movie.iso.001" -o .
+arcana-cli join "parts/movie.iso.001" -o .
 
 # Calculate a hash
-arcana hash setup.exe --algorithm sha256
+arcana-cli hash setup.exe --algorithm sha256
 
 # Verify a hash
-arcana hash setup.exe --algorithm sha256 --verify "ab12cd34..."
+arcana-cli hash setup.exe --algorithm sha256 --verify "ab12cd34..."
 
 # Benchmark engines
-arcana benchmark
+arcana-cli benchmark
 ```
 
 ## 🛠️ Building

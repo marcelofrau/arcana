@@ -55,22 +55,18 @@ public static class JoinCommand
             }
 
             Log.Information("Join {PartCount} parts -> {Output}", parts.Length, output);
-            var totalSize = parts.Sum(p => new FileInfo(p).Length);
-
             await Output.StartProgressAsync($"Joining [cyan]{parts.Length}[/] parts",
                 async ctx =>
                 {
-                    var task = ctx.AddTask("Joining", maxValue: totalSize);
-                    var progress = new Progress<ProgressReport>(report =>
-                    {
-                        task.Value = report.BytesProcessed;
-                        task.Description = Markup.Escape(report.CurrentFile ?? "Joining...");
-                    });
+                    var task = ctx.AddTask("Preparing...", maxValue: 100);
+                    var progress = Output.ByteProgress(task, parts.Length);
 
                     try
                     {
                         var joiner = new FileJoiner();
                         await joiner.JoinAsync(parts, output, progress, ct);
+                        task.Description = $"[dim]{parts.Length}/{parts.Length} parts[/] [cyan]Complete[/]";
+                        task.Value = 100;
                     }
                     catch (Exception ex)
                     {

@@ -9,6 +9,27 @@ public class ArchiveCommandTests : IDisposable
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "arcana-cli", Guid.NewGuid().ToString("N"));
     public ArchiveCommandTests() => Directory.CreateDirectory(_directory);
 
+    [Fact]
+    public void FormatAssemblyManifestIncludesFallbackFormats()
+    {
+        using var stream = typeof(Program).Assembly.GetManifestResourceStream("Arcana.FormatAssemblies");
+        stream.Should().NotBeNull();
+        using var reader = new StreamReader(stream!);
+        reader.ReadToEnd().Split('\n', StringSplitOptions.TrimEntries).Should().Contain("FileFormat.Ar");
+    }
+
+    [Fact]
+    public async Task CompressReportsUnsupportedEncryptionWithoutUnhandledException()
+    {
+        var source = Path.Combine(_directory, "input.txt");
+        var output = Path.Combine(_directory, "output.7z");
+        File.WriteAllText(source, "content");
+        var exitCode = await CompressCommand.Create()
+            .Parse([source, "-f", "7z", "-o", output, "-p", "test-only"]).InvokeAsync();
+        exitCode.Should().Be(1);
+        File.Exists(output).Should().BeFalse();
+    }
+
     [Theory]
     [InlineData("zip", CompressionFormat.Zip)]
     [InlineData("7z", CompressionFormat.SevenZip)]
@@ -40,6 +61,14 @@ public class ArchiveCommandTests : IDisposable
         File.ReadAllText(extracted).Should().Be("keep me");
         (await ExtractCommand.Create().Parse([zip, destination, "-p", "test-only", "--overwrite"]).InvokeAsync()).Should().Be(0);
         File.ReadAllText(extracted).Should().Be("archive content");
+    }
+
+    [Fact]
+    public async Task ExtractRejectsConflictingVerboseModes()
+    {
+        var exitCode = await ExtractCommand.Create()
+            .Parse(["missing.zip", "--verbose", "--verbose-all"]).InvokeAsync();
+        exitCode.Should().Be(1);
     }
 
     [Fact]

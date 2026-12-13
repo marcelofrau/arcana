@@ -4,7 +4,7 @@
   <key>CFBundleIdentifier</key><string>com.marcelofrau.arcana</string>
   <key>CFBundleName</key><string>Arcana</string>
   <key>CFBundleDisplayName</key><string>Arcana</string>
-  <key>CFBundleExecutable</key><string>Arcana.App</string>
+  <key>CFBundleExecutable</key><string>arcana</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>@VERSION@</string>
   <key>CFBundleVersion</key><string>@VERSION@</string>

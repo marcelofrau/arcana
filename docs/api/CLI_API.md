@@ -1,5 +1,9 @@
 # Arcana CLI Reference
 
+> This reference contains outdated option descriptions. Use `arcana-cli --help`
+> and `arcana-cli <command> --help` for the current interface. Examples below use
+> the older `arcana` CLI name; replace it with `arcana-cli` in release ZIPs.
+
 ## Global Usage
 
 ```shell
@@ -13,7 +17,7 @@ arcana --help
 | Option | Description |
 |---|---|
 | `--no-color` | Disable ANSI colors (Spectre.Console) — also detected pre-parse |
-| `--log-level <level>` | Serilog level (trace/debug/info/warning/error/fatal). ⚠️ Option is registered but currently **unused** by the CLI — logging stays at `Warning` |
+| `--log-level <level>` | Serilog level (trace/debug/info/warning/error/fatal). |
 
 ### Exit Codes
 
@@ -60,13 +64,21 @@ arcana extract <archive> [output-directory] [options]
 
 | Option | Alias | Default | Notes |
 |---|---|---|---|
-| `-p, --password` | | | ⚠️ Accepted but **not wired** to `OpenAsync` yet |
-| `--overwrite` | | `false` | ⚠️ Accepted but **not used** |
+| `-p, --password` | | | Archive password |
+| `--overwrite` | | `false` | Replace existing files |
+| `-v, --verbose` | | `false` | Show the last 10 extracted files above progress |
+| `--verbose-all` | | `false` | Print every extracted file above progress |
 
 ```shell
 arcana extract backup.7z
 arcana extract archive.zip ./out
+arcana-cli extract archive.zip ./out --verbose
+arcana-cli extract archive.zip ./out --verbose-all
 ```
+
+The verbose flags are mutually exclusive. Skipped files are not listed as extracted.
+When redirected, `--verbose` prints the last 10 completed paths and `--verbose-all`
+prints every completed path.
 
 ### `arcana list`
 
@@ -176,10 +188,10 @@ arcana benchmark -d 10m
 
 ## Unimplemented Options (roadmap)
 
-Options listed in earlier documentation that do **not** exist in the current CLI: `--verbose`, `--quiet`, `--solid`, `--solid-block`, `--volume-size`, `--exclude`, `--store-json`, `--password-file`, `--filter`, `--flat`, `--strip-components`, `--test`, `--list`, `--json`, `--tree`, `--delete-after`, `--source-password`, `--delete-source`, `--format bsd/sun`, stdin/stdout piping.
+Options listed in earlier documentation that do **not** exist in the current CLI: `--quiet`, `--solid`, `--solid-block`, `--volume-size`, `--exclude`, `--store-json`, `--password-file`, `--filter`, `--flat`, `--strip-components`, `--test`, `--list`, `--tree`, `--delete-after`, `--source-password`, `--delete-source`, `--format bsd/sun`, stdin/stdout piping.
 
 ## Notes
 
 - **`--format` on `compress`** is accepted but ignored (always ZIP). Use `convert` for other output formats.
-- **`extract --password` / `--overwrite`** are accepted but not wired; use the GUI for password-protected extraction today.
-- **Logging** level is fixed at `Warning` in the CLI regardless of `--log-level` (see `LogConfig`).
+- **`extract --password` / `--overwrite`** apply to archive opening and extraction.
+- **Logging** defaults to `Warning` and can be changed with `--log-level`.

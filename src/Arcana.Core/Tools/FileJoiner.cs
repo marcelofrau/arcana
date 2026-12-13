@@ -61,12 +61,14 @@ public class FileJoiner
         }
         var total = list.Sum(p => new FileInfo(p).Length);
         var done = 0L;
+        var partIndex = 0;
         Log.Information("Joining {Count} parts to {Path}", list.Count, outputPath);
         await AtomicFile.WriteAsync(outputPath, async (output, token) =>
         {
             var buffer = new byte[81920];
             foreach (var path in list)
             {
+                partIndex++;
                 token.ThrowIfCancellationRequested();
                 await using var input = File.OpenRead(path);
                 int read;
@@ -75,7 +77,8 @@ public class FileJoiner
                     await output.WriteAsync(buffer.AsMemory(0, read), token).ConfigureAwait(false);
                     done += read;
                     progress?.Report(new ProgressReport { CurrentFile = Path.GetFileName(path),
-                        BytesProcessed = done, TotalBytes = total, CurrentOperation = "Joining" });
+                        BytesProcessed = done, TotalBytes = total, FilesProcessed = partIndex - 1,
+                        TotalFiles = list.Count, CurrentOperation = "Joining" });
                 }
             }
             if (done != total) throw new IOException("Part sizes changed while joining.");

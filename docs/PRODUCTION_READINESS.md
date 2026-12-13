@@ -17,7 +17,8 @@ This is an active hardening release, not a claim of feature parity with WinRAR, 
 ## Current capability limits
 
 - Encrypted **7z writing is disabled**. The installed managed writers do not provide a verified interoperable implementation. Reading native encrypted 7z and legacy Arcana envelopes remains supported.
-- The managed 7z, XZ and LZMA writers buffer input. App/CLI writes using these encoders are limited to 256 MiB; use ZIP or TAR + Zstandard for larger jobs.
+- The managed XZ and LZMA writers buffer input. App/CLI writes using these encoders are limited to 256 MiB; use ZIP, 7z or TAR + Zstandard for larger jobs. The 7z LZMA2 writer buffers fixed-size chunks rather than the entire input.
+  SharpCompress 0.50.1's [7z compressor](https://github.com/adamhathcock/sharpcompress/blob/0.50.1/src/SharpCompress/Common/SevenZip/SevenZipStreamsCompressor.cs) copies input incrementally, and its [LZMA2 encoder](https://github.com/adamhathcock/sharpcompress/blob/0.50.1/src/SharpCompress/Compressors/LZMA/Lzma2EncoderStream.cs) buffers at most 2 MiB per input chunk. The previous blanket 256 MiB guard incorrectly included 7z.
 - Extraction/decoded caches are limited to 64 GiB per operation/archive, 100,000 VFS nodes and 128 path components. These are explicit resource ceilings, not advertised format limits.
 - 7z/RAR/TAR opening may decode to temporary disk storage before browsing. ZIP and ISO avoid full decompression when listing.
 - Single-file formats do not preserve a directory tree. Use TAR + compression for trees.

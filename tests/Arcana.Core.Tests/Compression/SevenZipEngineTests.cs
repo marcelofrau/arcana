@@ -47,6 +47,54 @@ public class SevenZipEngineTests
     }
 
     [Fact]
+    public async Task ArchiveWriter_DoesNotApplyBufferedEncoderLimitTo7z()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"arcana-large-7z-{Guid.NewGuid():N}.7z");
+        using var archive = CreateArchive(new Dictionary<string, byte[]> { ["data.bin"] = [42] });
+        archive.Vfs.FindNode("data.bin")!.OriginalSize = ArchiveLimits.MaxBufferedWriteBytes + 1;
+        try
+        {
+            await ArchiveWriter.SaveAsync(archive, path, new CompressionOptions { Format = CompressionFormat.SevenZip });
+            using var opened = await ArchiveFactory.OpenAsync(path);
+            using var content = opened.Vfs.FindNode("data.bin")!.OpenRead();
+            content.ReadByte().Should().Be(42);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task ArchiveWriter_CancelledSevenZipWritePreservesDestination()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"arcana-cancel-7z-{Guid.NewGuid():N}.7z");
+        File.WriteAllText(path, "existing");
+        using var archive = CreateArchive(new Dictionary<string, byte[]> { ["data.bin"] = new byte[4 * 1024 * 1024] });
+        using var cts = new CancellationTokenSource();
+        var progress = new CancelOnProgress(cts);
+        try
+        {
+            Func<Task> save = () => ArchiveWriter.SaveAsync(archive, path,
+                new CompressionOptions { Format = CompressionFormat.SevenZip }, progress, cts.Token);
+            await save.Should().ThrowAsync<OperationCanceledException>();
+            File.ReadAllText(path).Should().Be("existing");
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    private sealed class CancelOnProgress(CancellationTokenSource cts) : IProgress<ProgressReport>
+    {
+        public void Report(ProgressReport value)
+        {
+            if (value.BytesProcessed > 0) cts.Cancel();
+        }
+    }
+
+    [Fact]
     public void SaveAndOpen_WithSingleFile_ShouldRoundTrip()
     {
         using var output = new MemoryStream();

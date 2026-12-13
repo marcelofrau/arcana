@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.CommandLine.Parsing;
 using Arcana.Core.Compression;
+using Arcana.Core.Filesystem;
 using Serilog;
 using Spectre.Console;
 
@@ -45,13 +46,16 @@ public static class ConvertCommand
             Log.Information("Convert {Source} ({SourceFormat}) -> {Output} ({TargetFormat})",
                 source, sourceFormat, output, targetFormatName);
 
-            await Output.StartStatusAsync($"Converting [cyan]{Markup.Escape(Path.GetFileName(source))}[/]",
+            using var sourceArchive = await Output.StartStatusAsync($"Opening [cyan]{Markup.Escape(Path.GetFileName(source))}[/]",
+                _ => ArchiveFactory.OpenAsync(source, r.GetValue(passwordOpt), ct: ct));
+            var fileCount = sourceArchive.Vfs.EnumerateNodes().Count(n => n.Type == NodeType.File);
+            await Output.StartProgressAsync($"Converting to [cyan]{Markup.Escape(Path.GetFileName(output))}[/] [dim](progress by file)[/]",
                 async ctx =>
                 {
+                    var task = ctx.AddTask(Output.FileProgressDescription(0, fileCount, null), maxValue: 100);
+                    var progress = Output.FileProgress(task, fileCount, perFileBytes: true);
                     try
                     {
-                        using var sourceArchive = await ArchiveFactory.OpenAsync(source, r.GetValue(passwordOpt), ct: ct);
-
                         var targetFormat = formatName != null
                             ? ArchiveFormats.Parse(formatName) : ArchiveFormats.FromPath(output);
 
@@ -61,7 +65,9 @@ public static class ConvertCommand
                             Level = (CompressionLevel)Math.Clamp(level, 0, 10),
                         };
 
-                        await ArchiveWriter.SaveAsync(sourceArchive, output, options, ct: ct);
+                        await ArchiveWriter.SaveAsync(sourceArchive, output, options, progress, ct);
+                        task.Description = Output.FileProgressDescription(fileCount, fileCount, "Complete");
+                        task.Value = 100;
                     }
                     catch (Exception ex)
                     {

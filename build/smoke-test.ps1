@@ -21,6 +21,42 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'JSON listing failed.' }
     $entries = $json | ConvertFrom-Json
     if ($entries.Count -ne 1 -or $entries[0].Path -ne 'sample [one].txt') { throw 'Unexpected JSON listing.' }
-    Write-Host 'Package smoke test passed: encrypted ZIP, extraction and JSON.'
+
+    $ar = Join-Path $temporary 'fallback.a'
+    $contents = 'fallback test!'
+    $header = "!<arch>`n" + 'sample.txt/'.PadRight(16) + '0'.PadRight(12) +
+        '0'.PadRight(6) + '0'.PadRight(6) + '100644'.PadRight(8) +
+        "$($contents.Length)".PadRight(10) + [char]96 + "`n"
+    [IO.File]::WriteAllBytes($ar, [Text.Encoding]::ASCII.GetBytes($header + $contents))
+    $fallbackJson = & $CliPath list $ar --json --log-level error
+    if ($LASTEXITCODE -ne 0) { throw 'Hawkynt fallback listing failed.' }
+    $fallbackEntries = $fallbackJson | ConvertFrom-Json
+    if ($fallbackEntries.Count -ne 1 -or $fallbackEntries[0].Path -ne 'sample.txt') {
+        throw 'Unexpected Hawkynt fallback listing.'
+    }
+    $fallbackOutput = Join-Path $temporary 'fallback-out'
+    Invoke-Arcana -Arguments @('extract', $ar, $fallbackOutput)
+    if ([IO.File]::ReadAllText((Join-Path $fallbackOutput 'sample.txt')) -ne $contents) {
+        throw 'Hawkynt fallback extracted bytes differ from the source.'
+    }
+
+    $verboseSource = Join-Path $temporary 'verbose-input'
+    New-Item -ItemType Directory $verboseSource | Out-Null
+    foreach ($i in 0..11) {
+        [IO.File]::WriteAllText((Join-Path $verboseSource ('verbose-{0:D2}.txt' -f $i)), "sample $i")
+    }
+    $verboseArchive = Join-Path $temporary 'verbose.zip'
+    Invoke-Arcana -Arguments @('compress', $verboseSource, '-o', $verboseArchive)
+    foreach ($mode in @('--verbose', '--verbose-all')) {
+        $verboseDestination = Join-Path $temporary ("out-" + $mode.Substring(2))
+        $outputLines = & $CliPath extract $verboseArchive $verboseDestination $mode --no-color --log-level error
+        if ($LASTEXITCODE -ne 0) { throw "$mode extraction failed." }
+        $paths = @($outputLines | Where-Object { $_ -match '^verbose-input[\\/]verbose-\d{2}\.txt$' })
+        $expected = if ($mode -eq '--verbose') { 10 } else { 12 }
+        if ($paths.Count -ne $expected -or @($paths | Select-Object -Unique).Count -ne $expected) {
+            throw "$mode reported an unexpected file list."
+        }
+    }
+    Write-Host 'Package smoke test passed: encrypted ZIP, JSON, Hawkynt AR, and verbose extraction.'
 }
 finally { Remove-Item $temporary -Recurse -Force }

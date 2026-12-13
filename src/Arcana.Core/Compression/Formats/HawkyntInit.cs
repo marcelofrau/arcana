@@ -31,8 +31,24 @@ public static class HawkyntInit
         foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
             RegisterFromAssembly(asm);
 
-        var dir = Path.GetDirectoryName(typeof(HawkyntInit).Assembly.Location);
-        if (dir is null) return;
+        using var manifest = Assembly.GetEntryAssembly()?.GetManifestResourceStream("Arcana.FormatAssemblies");
+        if (manifest is not null)
+        {
+            using var reader = new StreamReader(manifest);
+            while (reader.ReadLine() is { } name)
+            {
+                try
+                {
+                    RegisterFromAssembly(Assembly.Load(name));
+                }
+                catch (Exception ex)
+                {
+                    Log.Error(ex, "Failed to load format assembly {Assembly}", name);
+                }
+            }
+        }
+
+        var dir = AppContext.BaseDirectory;
         Log.Debug("Scanning {Directory} for FileFormat.*.dll", dir);
         foreach (var dll in Directory.EnumerateFiles(dir, "FileFormat.*.dll"))
         {

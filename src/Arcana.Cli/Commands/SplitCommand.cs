@@ -40,23 +40,21 @@ public static class SplitCommand
 
             var partSize = ParseSize(partSizeStr);
             var fi = new FileInfo(file);
-            var totalParts = (int)Math.Ceiling((double)fi.Length / partSize);
+            var totalParts = Math.Max(1, (int)Math.Ceiling((double)fi.Length / partSize));
             Log.Information("Split {File} into {PartCount} parts ({PartSize})", file, totalParts, partSizeStr);
 
             await Output.StartProgressAsync($"Splitting [cyan]{Markup.Escape(Path.GetFileName(file))}[/] into {totalParts} parts",
                 async ctx =>
                 {
-                    var task = ctx.AddTask("Splitting", maxValue: fi.Length);
-                    var progress = new Progress<ProgressReport>(report =>
-                    {
-                        task.Value = report.BytesProcessed;
-                        task.Description = Markup.Escape(report.CurrentFile ?? "Splitting...");
-                    });
+                    var task = ctx.AddTask("Preparing...", maxValue: 100);
+                    var progress = Output.ByteProgress(task, totalParts);
 
                     try
                     {
                         var splitter = new FileSplitter();
                         await splitter.SplitAsync(file, outputDir, partSize, progress, ct, hjsplitMode: hjsplit);
+                        task.Description = $"[dim]{totalParts}/{totalParts} parts[/] [cyan]Complete[/]";
+                        task.Value = 100;
                     }
                     catch (Exception ex)
                     {

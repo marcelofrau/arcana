@@ -40,7 +40,8 @@ public static class CompressCommand
             Archive archive;
             try
             {
-                archive = BuildArchive(sources!, ct);
+                archive = await Output.StartStatusAsync("Preparing files...",
+                    _ => Task.Run(() => BuildArchive(sources!, ct), ct));
             }
             catch (Exception ex)
             {
@@ -51,25 +52,35 @@ public static class CompressCommand
             var fileCount = archive.Vfs.EnumerateNodes().Count(n => n.Type == NodeType.File);
             Log.Information("Compress start: {SourceCount} files -> {Output}", fileCount, output);
 
-            await Output.StartProgressAsync($"Compressing {fileCount} {(fileCount == 1 ? "file" : "files")} to [cyan]{Markup.Escape(Path.GetFileName(output)!)}[/]",
-                async ctx =>
-                {
-                    var task = ctx.AddTask($"Compressing {fileCount} files", maxValue: Math.Max(1, fileCount));
-                    var progress = new Progress<ProgressReport>(report =>
+            try
+            {
+                await Output.StartProgressAsync($"Compressing to [cyan]{Markup.Escape(Path.GetFileName(output)!)}[/] [dim](progress by file)[/]",
+                    async ctx =>
                     {
-                        task.Value = report.FilesProcessed;
-                        task.Description = report.CurrentFile != null
-                            ? $"[cyan]{Markup.Escape(report.CurrentFile)}[/]"
-                            : $"Compressing...";
-                    });
+                        var task = ctx.AddTask(Output.FileProgressDescription(0, fileCount, null), maxValue: 100);
+                        var progress = Output.FileProgress(task, fileCount, perFileBytes: true);
 
-                    await ArchiveWriter.SaveAsync(archive, output!, new CompressionOptions
-                    {
-                        Format = targetFormat,
-                        Level = (CompressionLevel)Math.Clamp(level, 0, 9),
-                        Encryption = password != null ? new EncryptionOptions { Password = password } : null,
-                    }, progress, ct);
-                });
+                        await ArchiveWriter.SaveAsync(archive, output!, new CompressionOptions
+                        {
+                            Format = targetFormat,
+                            Level = (CompressionLevel)Math.Clamp(level, 0, 9),
+                            Encryption = password != null ? new EncryptionOptions { Password = password } : null,
+                        }, progress, ct);
+                        task.Description = Output.FileProgressDescription(fileCount, fileCount, "Complete");
+                        task.Value = 100;
+                    });
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                Log.Information("Compression cancelled");
+                throw;
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, "Compression failed for {Output}", output);
+                Output.Error(ex.Message);
+                return 1;
+            }
 
             var fi = new FileInfo(output!);
             var size = FormatSize(fi.Length);

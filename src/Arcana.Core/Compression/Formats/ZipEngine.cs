@@ -199,17 +199,20 @@ public class ZipEngine : IArchiveFormat
                 }
                 else
                 {
+                    progress?.Report(new ProgressReport { CurrentFile = node.Name, FilesProcessed = done,
+                        TotalFiles = total, CurrentOperation = "Compressing" });
                     await using var content = node.OpenRead();
                     if (content.CanSeek) entry.Size = content.Length;
                     writer.PutNextEntry(entry);
                     await content.CopyToAsync(writer, ct).ConfigureAwait(false);
-                    progress?.Report(new ProgressReport { CurrentFile = node.Name, FilesProcessed = ++done,
-                        TotalFiles = total, CurrentOperation = "Compressing" });
+                    done++;
                 }
                 writer.CloseEntry();
             }
             ct.ThrowIfCancellationRequested();
             writer.Finish();
+            progress?.Report(new ProgressReport { FilesProcessed = done,
+                TotalFiles = total, CurrentOperation = "Compressing" });
 
             _log.Information("Saved ZIP archive to stream");
         }

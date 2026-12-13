@@ -22,36 +22,53 @@ trap 'rm -rf "$STAGE"' EXIT
 for NAME in Arcana.App Arcana.Cli; do
   echo "Publishing $NAME $VERSION for $RID"
   dotnet publish "$ROOT/src/$NAME/$NAME.csproj" -c Release -r "$RID" --self-contained true \
-    -p:PublishReadyToRun=false -p:Version="$VERSION" -p:VersionPrefix="$NUMERIC" \
+    -p:PublishReadyToRun=false -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
+    -p:DebugType=none -p:DebugSymbols=false -p:Version="$VERSION" -p:VersionPrefix="$NUMERIC" \
     -p:AssemblyVersion="$NUMERIC" -p:FileVersion="$NUMERIC" \
     -p:InformationalVersion="$VERSION" -o "$STAGE/$NAME"
 done
+mv "$STAGE/Arcana.App/Arcana.App" "$STAGE/arcana"
+mv "$STAGE/Arcana.Cli/Arcana.Cli" "$STAGE/arcana-cli"
+for NAME in Arcana.App Arcana.Cli; do
+  for SYMBOL in "$STAGE/$NAME"/*.pdb; do
+    if [[ -f "$SYMBOL" ]]; then rm -f "$SYMBOL"; fi
+  done
+  if [[ -n "$(ls -A "$STAGE/$NAME")" ]]; then
+    echo "Single-file publish for $NAME contains unexpected files" >&2
+    exit 1
+  fi
+  rmdir "$STAGE/$NAME"
+done
 cp "$ROOT/LICENSE" "$STAGE/LICENSE"
 cp "$ROOT/docs/ATTRIBUTIONS.md" "$STAGE/THIRD_PARTY_NOTICES.md"
-cp "$ROOT/docs/PRODUCTION_READINESS.md" "$STAGE/RELEASE_NOTES.md"
+NOTES="$ROOT/docs/releases/v$VERSION.md"
+[[ -f "$NOTES" ]] || NOTES="$ROOT/docs/PRODUCTION_READINESS.md"
+cp "$NOTES" "$STAGE/RELEASE_NOTES.md"
 
 HOST_ARCH="$(uname -m)"
 if [[ "$ARCH:$HOST_ARCH" == x64:x86_64 || "$ARCH:$HOST_ARCH" == arm64:arm64 || "$ARCH:$HOST_ARCH" == arm64:aarch64 ]]; then
-  pwsh -NoProfile -File "$ROOT/build/smoke-test.ps1" -CliPath "$STAGE/Arcana.Cli/Arcana.Cli"
+  pwsh -NoProfile -File "$ROOT/build/smoke-test.ps1" -CliPath "$STAGE/arcana-cli"
 fi
 ZIP="$DIST/Arcana-v$VERSION-$RID.zip"
 rm -f "$ZIP"
-(cd "$STAGE" && zip -qr "$ZIP" Arcana.App Arcana.Cli LICENSE THIRD_PARTY_NOTICES.md RELEASE_NOTES.md)
+(cd "$STAGE" && zip -qr "$ZIP" arcana arcana-cli LICENSE THIRD_PARTY_NOTICES.md RELEASE_NOTES.md)
 
 if [[ "$OS" == linux ]]; then
   DEB="$STAGE/deb"
   mkdir -p "$DEB/DEBIAN" "$DEB/opt/arcana" "$DEB/usr/bin" "$DEB/usr/share/applications" "$DEB/usr/share/pixmaps"
-  cp -a "$STAGE/Arcana.App" "$STAGE/Arcana.Cli" "$STAGE/LICENSE" "$STAGE/THIRD_PARTY_NOTICES.md" "$DEB/opt/arcana/"
-  printf '#!/bin/sh\nexec /opt/arcana/Arcana.App/Arcana.App "$@"\n' > "$DEB/usr/bin/arcana-gui"
-  printf '#!/bin/sh\nexec /opt/arcana/Arcana.Cli/Arcana.Cli "$@"\n' > "$DEB/usr/bin/arcana"
-  chmod 755 "$DEB/usr/bin/arcana" "$DEB/usr/bin/arcana-gui"
+  cp -a "$STAGE/arcana" "$STAGE/arcana-cli" "$STAGE/LICENSE" "$STAGE/THIRD_PARTY_NOTICES.md" "$DEB/opt/arcana/"
+  printf '#!/bin/sh\nexec /opt/arcana/arcana "$@"\n' > "$DEB/usr/bin/arcana-gui"
+  printf '#!/bin/sh\nexec /opt/arcana/arcana-cli "$@"\n' > "$DEB/usr/bin/arcana"
+  cp "$DEB/usr/bin/arcana" "$DEB/usr/bin/arcana-cli"
+  chmod 755 "$DEB/usr/bin/arcana" "$DEB/usr/bin/arcana-cli" "$DEB/usr/bin/arcana-gui"
   cp "$ROOT/build/linux/arcana.desktop" "$DEB/usr/share/applications/arcana.desktop"
   cp "$ROOT/docs/logo-icon.png" "$DEB/usr/share/pixmaps/arcana.png"
   DEB_ARCH=amd64
   [[ "$ARCH" == arm64 ]] && DEB_ARCH=arm64
+  DEB_VERSION="${VERSION/-/\~}"
   cat > "$DEB/DEBIAN/control" <<EOF
 Package: arcana
-Version: $VERSION
+Version: $DEB_VERSION
 Architecture: $DEB_ARCH
 Maintainer: Marcelo Frau <marcelofrau@gmail.com>
 Section: utils
@@ -61,12 +78,10 @@ Description: Managed archive manager with an Avalonia desktop interface and CLI
 EOF
   dpkg-deb --build --root-owner-group "$DEB" "$DIST/Arcana-v$VERSION-$RID.deb"
 else
-  # The bundle lives outside Arcana.App: APFS is case-insensitive, so "$STAGE/Arcana.app"
-  # would be the publish directory and `cp -a Arcana.App/.` into it would recurse forever.
   APP="$STAGE/bundle/Arcana.app"
   mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-  cp -a "$STAGE/Arcana.App/." "$APP/Contents/MacOS/"
-  cp -a "$STAGE/Arcana.Cli" "$APP/Contents/Resources/cli"
+  cp -a "$STAGE/arcana" "$APP/Contents/MacOS/arcana"
+  cp -a "$STAGE/arcana-cli" "$APP/Contents/Resources/arcana-cli"
   cp "$STAGE/LICENSE" "$STAGE/THIRD_PARTY_NOTICES.md" "$APP/Contents/Resources/"
   sed "s/@VERSION@/${VERSION%%[-+]*}/g" "$ROOT/build/macos/Info.plist" > "$APP/Contents/Info.plist"
   ICONSET="$STAGE/bundle/Arcana.iconset"

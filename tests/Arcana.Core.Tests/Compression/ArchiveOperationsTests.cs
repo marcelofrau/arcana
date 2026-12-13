@@ -143,6 +143,36 @@ public class ArchiveOperationsTests : IDisposable
         File.ReadAllText(target).Should().Be("new");
     }
 
+    [Fact]
+    public async Task FileCallbackReportsEveryCompletedResultWithParallelExtraction()
+    {
+        using var vfs = new VirtualFileSystem();
+        for (var i = 0; i < 30; i++)
+            vfs.AddFile($"nested/file-{i:D2}.txt", new MemoryStream([1, 2, 3]));
+        Directory.CreateDirectory(Path.Combine(_directory, "nested"));
+        File.WriteAllText(Path.Combine(_directory, "nested", "file-00.txt"), "existing");
+        var reported = new System.Collections.Concurrent.ConcurrentBag<ExtractedFile>();
+        var result = await ArchiveExtractor.ExtractAsync([vfs.Root], _directory, reported.Add, maxParallel: 4);
+        reported.Should().HaveCount(30);
+        reported.Select(f => f.RelativePath).Distinct().Should().HaveCount(30);
+        reported.Count(f => f.Status == ExtractStatus.Skipped).Should().Be(1);
+        reported.Count(f => f.Status == ExtractStatus.Extracted).Should().Be(29);
+        result.Extracted.Should().Be(29);
+        File.ReadAllText(Path.Combine(_directory, "nested", "file-00.txt")).Should().Be("existing");
+    }
+
+    [Fact]
+    public async Task FileCallbackFailureStopsExtractionWithoutBlockingProducer()
+    {
+        using var vfs = new VirtualFileSystem();
+        for (var i = 0; i < 30; i++)
+            vfs.AddFile($"file-{i:D2}.txt", new MemoryStream([1]));
+        Action<ExtractedFile> fail = _ => throw new IOException("Output failed");
+        Func<Task> extract = () => ArchiveExtractor.ExtractAsync([vfs.Root], _directory, fail, maxParallel: 1)
+            .WaitAsync(TimeSpan.FromSeconds(10));
+        await extract.Should().ThrowAsync<IOException>().WithMessage("Output failed");
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

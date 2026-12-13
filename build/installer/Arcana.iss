@@ -31,7 +31,7 @@ OutputBaseFilename=Arcana-v{#AppVersionLabel}-win-{#TargetArch}-setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-UninstallDisplayIcon={app}\Arcana.App\Arcana.App.exe
+UninstallDisplayIcon={app}\arcana.exe
 ChangesAssociations=yes
 #if TargetArch == "arm64"
 ArchitecturesAllowed=arm64
@@ -51,23 +51,23 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 Source: "{#SourceRoot}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\Arcana"; Filename: "{app}\Arcana.App\Arcana.App.exe"
-Name: "{autodesktop}\Arcana"; Filename: "{app}\Arcana.App\Arcana.App.exe"; Tasks: desktopicon
+Name: "{group}\Arcana"; Filename: "{app}\arcana.exe"
+Name: "{autodesktop}\Arcana"; Filename: "{app}\arcana.exe"; Tasks: desktopicon
 
 [Registry]
 Root: HKCU; Subkey: "Software\Classes\Arcana.Archive"; ValueType: string; ValueData: "Arcana archive"; Flags: uninsdeletekey; Tasks: associations
-Root: HKCU; Subkey: "Software\Classes\Arcana.Archive\DefaultIcon"; ValueType: string; ValueData: """{app}\Arcana.App\Arcana.App.exe"",0"; Tasks: associations
-Root: HKCU; Subkey: "Software\Classes\Arcana.Archive\shell\open\command"; ValueType: string; ValueData: """{app}\Arcana.App\Arcana.App.exe"" ""%1"""; Tasks: associations
+Root: HKCU; Subkey: "Software\Classes\Arcana.Archive\DefaultIcon"; ValueType: string; ValueData: """{app}\arcana.exe"",0"; Tasks: associations
+Root: HKCU; Subkey: "Software\Classes\Arcana.Archive\shell\open\command"; ValueType: string; ValueData: """{app}\arcana.exe"" ""%1"""; Tasks: associations
 Root: HKCU; Subkey: "Software\Classes\.zip\OpenWithProgids"; ValueType: string; ValueName: "Arcana.Archive"; ValueData: ""; Flags: uninsdeletevalue; Tasks: associations
 Root: HKCU; Subkey: "Software\Classes\.7z\OpenWithProgids"; ValueType: string; ValueName: "Arcana.Archive"; ValueData: ""; Flags: uninsdeletevalue; Tasks: associations
 Root: HKCU; Subkey: "Software\Classes\.rar\OpenWithProgids"; ValueType: string; ValueName: "Arcana.Archive"; ValueData: ""; Flags: uninsdeletevalue; Tasks: associations
 Root: HKCU; Subkey: "Software\Classes\.tar\OpenWithProgids"; ValueType: string; ValueName: "Arcana.Archive"; ValueData: ""; Flags: uninsdeletevalue; Tasks: associations
 Root: HKCU; Subkey: "Software\Classes\*\shell\Arcana.Open"; ValueType: string; ValueData: "Open with Arcana"; Flags: uninsdeletekey; Tasks: contextmenu
-Root: HKCU; Subkey: "Software\Classes\*\shell\Arcana.Open\command"; ValueType: string; ValueData: """{app}\Arcana.App\Arcana.App.exe"" ""%1"""; Tasks: contextmenu
+Root: HKCU; Subkey: "Software\Classes\*\shell\Arcana.Open\command"; ValueType: string; ValueData: """{app}\arcana.exe"" ""%1"""; Tasks: contextmenu
 Root: HKCU; Subkey: "Software\Classes\*\shell\Arcana.Extract"; ValueType: string; ValueData: "Extract with Arcana..."; Flags: uninsdeletekey; Tasks: contextmenu
-Root: HKCU; Subkey: "Software\Classes\*\shell\Arcana.Extract\command"; ValueType: string; ValueData: """{app}\Arcana.App\Arcana.App.exe"" --extract ""%1"""; Tasks: contextmenu
+Root: HKCU; Subkey: "Software\Classes\*\shell\Arcana.Extract\command"; ValueType: string; ValueData: """{app}\arcana.exe"" --extract ""%1"""; Tasks: contextmenu
 Root: HKCU; Subkey: "Software\Classes\Directory\shell\Arcana.Create"; ValueType: string; ValueData: "Compress with Arcana..."; Flags: uninsdeletekey; Tasks: contextmenu
-Root: HKCU; Subkey: "Software\Classes\Directory\shell\Arcana.Create\command"; ValueType: string; ValueData: """{app}\Arcana.App\Arcana.App.exe"" --create ""%1"""; Tasks: contextmenu
+Root: HKCU; Subkey: "Software\Classes\Directory\shell\Arcana.Create\command"; ValueType: string; ValueData: """{app}\arcana.exe"" --create ""%1"""; Tasks: contextmenu
 
 [Run]
-Filename: "{app}\Arcana.App\Arcana.App.exe"; Description: "Launch Arcana"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\arcana.exe"; Description: "Launch Arcana"; Flags: nowait postinstall skipifsilent

@@ -1,4 +1,5 @@
 using Arcana.Core.Tools;
+using Arcana.Core.Compression;
 using FluentAssertions;
 
 namespace Arcana.Core.Tests.Tools;
@@ -62,6 +63,32 @@ public class SplitJoinTests : IDisposable
         Func<Task> act = () => new FileJoiner().JoinAsync([part], part);
         await act.Should().ThrowAsync<ArgumentException>();
         File.ReadAllText(part).Should().Be("original");
+    }
+
+    [Fact]
+    public async Task ProgressIdentifiesActualPartsIncludingAfterAnEmptyPart()
+    {
+        var source = Path.Combine(_directory, "source.bin");
+        File.WriteAllBytes(source, new byte[9]);
+        var partsDirectory = Path.Combine(_directory, "parts");
+        var splitReports = new List<ProgressReport>();
+        await new FileSplitter().SplitAsync(source, partsDirectory, 4, new CaptureProgress(splitReports));
+        splitReports.Select(r => r.FilesProcessed).Should().ContainInOrder(0, 1, 2);
+        splitReports.Should().OnlyContain(r => r.TotalFiles == 3);
+
+        var first = Path.Combine(_directory, "empty.001");
+        var second = Path.Combine(_directory, "empty.002");
+        File.WriteAllBytes(first, []);
+        File.WriteAllBytes(second, [1]);
+        var joinReports = new List<ProgressReport>();
+        await new FileJoiner().JoinAsync([first, second], Path.Combine(_directory, "joined.bin"), new CaptureProgress(joinReports));
+        joinReports.Should().ContainSingle().Which.FilesProcessed.Should().Be(1);
+        joinReports[0].TotalFiles.Should().Be(2);
+    }
+
+    private sealed class CaptureProgress(List<ProgressReport> reports) : IProgress<ProgressReport>
+    {
+        public void Report(ProgressReport value) => reports.Add(value);
     }
 
     public void Dispose() => Directory.Delete(_directory, recursive: true);

@@ -32,10 +32,22 @@ public static class ArchiveExtractor
         return target;
     }
 
-    public static async Task<ExtractResult> ExtractAsync(IEnumerable<ArchiveNode> selection, string destination,
+    public static Task<ExtractResult> ExtractAsync(IEnumerable<ArchiveNode> selection, string destination,
         bool overwrite = false, IProgress<ProgressReport>? progress = null, CancellationToken ct = default,
         bool preserveStructure = true, Func<string, Task<ConflictDecision>>? resolveConflict = null,
         int? maxParallel = null)
+        => ExtractCoreAsync(selection, destination, overwrite, progress, ct, preserveStructure, resolveConflict, maxParallel, null);
+
+    public static Task<ExtractResult> ExtractAsync(IEnumerable<ArchiveNode> selection, string destination,
+        Action<ExtractedFile> onFileProcessed, bool overwrite = false, IProgress<ProgressReport>? progress = null,
+        CancellationToken ct = default, bool preserveStructure = true,
+        Func<string, Task<ConflictDecision>>? resolveConflict = null, int? maxParallel = null)
+        => ExtractCoreAsync(selection, destination, overwrite, progress, ct, preserveStructure, resolveConflict, maxParallel, onFileProcessed);
+
+    private static async Task<ExtractResult> ExtractCoreAsync(IEnumerable<ArchiveNode> selection, string destination,
+        bool overwrite, IProgress<ProgressReport>? progress, CancellationToken ct,
+        bool preserveStructure, Func<string, Task<ConflictDecision>>? resolveConflict,
+        int? maxParallel, Action<ExtractedFile>? onFileProcessed)
     {
         var nodes = selection.SelectMany(Walk).Distinct().Where(n => n.FullPath.Length > 0).ToList();
         // One pass builds the file and directory targets, detects collisions and reports
@@ -118,6 +130,7 @@ public static class ArchiveExtractor
             SingleReader = false,
             SingleWriter = true
         });
+        Exception? callbackFailure = null;
 
         // Producer: read archive entries sequentially, push to channel
         var producerTask = Task.Run(async () =>
@@ -130,9 +143,13 @@ public static class ArchiveExtractor
                     await channel.Writer.WriteAsync((node, originalTarget, originalTarget), ct).ConfigureAwait(false);
                 }
             }
+            catch (ChannelClosedException) when (Volatile.Read(ref callbackFailure) != null)
+            {
+                Log.Debug("Stopped extraction producer after a file callback failure");
+            }
             finally
             {
-                channel.Writer.Complete();
+                channel.Writer.TryComplete();
             }
         }, ct);
 
@@ -227,6 +244,17 @@ public static class ArchiveExtractor
                 }
 
                 results.Add(result);
+                try
+                {
+                    onFileProcessed?.Invoke(result);
+                }
+                catch (Exception ex)
+                {
+                    Log.Error(ex, "Extraction file callback failed");
+                    Interlocked.CompareExchange(ref callbackFailure, ex, null);
+                    channel.Writer.TryComplete(ex);
+                    throw;
+                }
                 var currentCount = Interlocked.Increment(ref processedCount);
 
                 if (progressThrottle.ShouldReport(currentCount))

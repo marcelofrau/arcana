@@ -21,18 +21,29 @@ try {
     Write-Host "Publishing Arcana $Version for $rid"
     foreach ($name in @('Arcana.App', 'Arcana.Cli')) {
         & dotnet publish "$root/src/$name/$name.csproj" -c Release -r $rid --self-contained true `
-            "-p:PublishReadyToRun=$($Arch -eq 'x64')" "-p:Version=$Version" `
+            "-p:PublishReadyToRun=$($Arch -eq 'x64')" -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -p:DebugSymbols=false "-p:Version=$Version" `
             "-p:VersionPrefix=$numeric" "-p:AssemblyVersion=$numeric" "-p:FileVersion=$numeric" `
             "-p:InformationalVersion=$Version" -o (Join-Path $stage $name)
         if ($LASTEXITCODE -ne 0) { throw "Publish failed for $name" }
     }
+    Move-Item (Join-Path $stage 'Arcana.App/Arcana.App.exe') (Join-Path $stage 'arcana.exe')
+    Move-Item (Join-Path $stage 'Arcana.Cli/Arcana.Cli.exe') (Join-Path $stage 'arcana-cli.exe')
+    foreach ($name in @('Arcana.App', 'Arcana.Cli')) {
+        Get-ChildItem (Join-Path $stage $name) -Filter '*.pdb' -File | Remove-Item
+        $extra = Get-ChildItem (Join-Path $stage $name) -Force
+        if ($extra) { throw "Single-file publish for $name contains unexpected files: $($extra.Name -join ', ')" }
+        Remove-Item (Join-Path $stage $name)
+    }
     Copy-Item "$root/LICENSE" $stage
     Copy-Item "$root/docs/ATTRIBUTIONS.md" (Join-Path $stage 'THIRD_PARTY_NOTICES.md')
-    Copy-Item "$root/docs/PRODUCTION_READINESS.md" (Join-Path $stage 'RELEASE_NOTES.md')
+    $notes = Join-Path $root "docs/releases/v$Version.md"
+    if (!(Test-Path $notes)) { $notes = Join-Path $root 'docs/PRODUCTION_READINESS.md' }
+    Copy-Item $notes (Join-Path $stage 'RELEASE_NOTES.md')
 
     if (($Arch -eq 'x64' -and $env:PROCESSOR_ARCHITECTURE -eq 'AMD64') -or
         ($Arch -eq 'arm64' -and $env:PROCESSOR_ARCHITECTURE -eq 'ARM64')) {
-        & "$PSScriptRoot/smoke-test.ps1" -CliPath (Join-Path $stage 'Arcana.Cli/Arcana.Cli.exe')
+        & "$PSScriptRoot/smoke-test.ps1" -CliPath (Join-Path $stage 'arcana-cli.exe')
     }
 
     # Entry names must use '/' (ZIP spec). Windows PowerShell's ZipFile writes '\', which the

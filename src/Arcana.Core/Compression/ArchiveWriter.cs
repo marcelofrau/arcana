@@ -28,7 +28,7 @@ public static class ArchiveWriter
             throw new InvalidOperationException($"{engine.Name} holds one file. Choose ZIP, 7z or TAR for folders and multiple files.");
         if (options.Encryption?.Password != null && !engine.CanEncrypt)
             throw new NotSupportedException($"{engine.Name} does not support password-protected output.");
-        if (options.Format is CompressionFormat.SevenZip or CompressionFormat.Xz or CompressionFormat.Lzma or CompressionFormat.TarXz
+        if (options.Format is CompressionFormat.Xz or CompressionFormat.Lzma or CompressionFormat.TarXz
             && archive.Vfs.EnumerateNodes().Where(n => n.Type == NodeType.File).Sum(n => n.OriginalSize) > ArchiveLimits.MaxBufferedWriteBytes)
             throw new NotSupportedException("This managed encoder buffers input and is limited to 256 MiB. Use ZIP or TAR + Zstandard for larger jobs.");
         Log.Debug("Saving {Format} to {Path}", options.Format, path);

@@ -91,7 +91,6 @@ jobs:
         shopt -s nullglob
         case "${{ matrix.rid }}" in
           osx-*)
-            # macOS ships a DMG only: mount it and look inside the bundle.
             dmgs=(build/dist/Arcana-*-osx-*.dmg)
             if [ ${#dmgs[@]} -eq 0 ]; then
               echo "::error::No DMG found in build/dist/"
@@ -100,11 +99,16 @@ jobs:
             mount="$(mktemp -d)"
             hdiutil attach "${dmgs[0]}" -mountpoint "$mount" -nobrowse -readonly >/dev/null
             trap 'hdiutil detach "$mount" -quiet || true' EXIT
-            if [ -x "$mount/Arcana.app/Contents/MacOS/Arcana.App" ]; then
+            if [ -x "$mount/Arcana.app/Contents/MacOS/arcana" ] && [ -x "$mount/Arcana.app/Contents/Resources/arcana-cli" ]; then
               echo "✅ Arcana.app bundle contains the native executable"
             else
-              echo "::error::Missing Arcana.app/Contents/MacOS/Arcana.App in $(basename "${dmgs[0]}")"
+              echo "::error::Missing Arcana GUI or CLI in $(basename "${dmgs[0]}")"
               ls -la "$mount"
+              exit 1
+            fi
+            zips=(build/dist/Arcana-*-osx-*.zip)
+            if [ ${#zips[@]} -eq 0 ] || ! unzip -Z1 "${zips[0]}" | grep -qxF "arcana" || ! unzip -Z1 "${zips[0]}" | grep -qxF "arcana-cli"; then
+              echo "::error::macOS ZIP must contain arcana and arcana-cli"
               exit 1
             fi
             ;;
@@ -117,10 +121,10 @@ jobs:
             zip="${zips[0]}"
             echo "Verifying: $(basename "$zip")"
             case "${{ matrix.rid }}" in
-              win-*) expected="Arcana.App/Arcana.App.exe" ;;
-              *)     expected="Arcana.App/Arcana.App" ;;
+              win-*) expected="arcana.exe"; cli="arcana-cli.exe" ;;
+              *)     expected="arcana"; cli="arcana-cli" ;;
             esac
-            if unzip -Z1 "$zip" 2>/dev/null | grep -qxF "$expected"; then
+            if unzip -Z1 "$zip" 2>/dev/null | grep -qxF "$expected" && unzip -Z1 "$zip" 2>/dev/null | grep -qxF "$cli"; then
               echo "✅ '$expected' present"
             else
               echo "::error::Missing '$expected' in $(basename "$zip")"
@@ -130,6 +134,25 @@ jobs:
             fi
             ;;
         esac
+        zip_entries="$(unzip -Z1 "${zips[0]}")"
+        if printf '%s\n' "$zip_entries" | grep -Eiq '\.(dll|so|dylib|pdb)$'; then
+          echo "::error::Portable ZIP contains standalone runtime files"
+          exit 1
+        fi
+        if [[ "${{ matrix.rid }}" == linux-* ]]; then
+          debs=(build/dist/Arcana-*-linux-*.deb)
+          if [ ${#debs[@]} -ne 1 ]; then
+            echo "::error::Expected exactly one Debian package"
+            exit 1
+          fi
+          expected_version="${GITHUB_REF_NAME#v}"
+          expected_version="${expected_version/-/\~}"
+          actual_version="$(dpkg-deb -f "${debs[0]}" Version)"
+          if [[ "$actual_version" != "$expected_version" ]]; then
+            echo "::error::Debian version '$actual_version' does not match '$expected_version'"
+            exit 1
+          fi
+        fi
 
     - uses: actions/upload-artifact@v4
       with:
@@ -143,6 +166,8 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+    - uses: actions/checkout@v4
+
     - uses: actions/download-artifact@v4
       with:
         pattern: release-*
@@ -154,7 +179,8 @@ jobs:
 
     - name: Generate checksums body
       run: |
-        echo "" > release-body.md
+        notes="docs/releases/${GITHUB_REF_NAME}.md"
+        if [ -f "$notes" ]; then cat "$notes" > release-body.md; else : > release-body.md; fi
         echo "---" >> release-body.md
         echo "" >> release-body.md
         echo "## ✅ SHA256 Checksums" >> release-body.md
