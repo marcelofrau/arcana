@@ -17,7 +17,7 @@ public class PaneBindingTests
     private static MainViewModel CreateMainVm() => new(
         new Services.ArchiveService(),
         new Services.PreviewService(),
-        new Services.DialogService(new Services.SettingsService()),
+        new Services.DialogService(new Services.SettingsService(), new Services.FileAssociationService()),
         new Icons.IconThemeService(new Icons.DefaultIconProvider(), new Services.SettingsService()),
         new Icons.DefaultIconProvider(),
         new Services.SettingsService(),

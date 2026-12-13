@@ -41,6 +41,8 @@ public partial class App : Application
         services.AddSingleton<PreviewService>();
         services.AddSingleton<DialogService>();
         services.AddSingleton<SettingsService>();
+        services.AddSingleton<FileAssociationService>();
+        services.AddSingleton<FileBrowserService>();
         services.AddSingleton<FavoritesService>();
         services.AddSingleton<RecentArchivesService>();
         services.AddSingleton<DefaultIconProvider>();

@@ -22,10 +22,15 @@ public sealed class DialogService
     private static readonly ILogger Log = Serilog.Log.ForContext<DialogService>();
 
     private readonly SettingsService _settingsService;
+    private readonly FileAssociationService _fileAssociations;
+    private readonly FileBrowserService _fileBrowser;
 
-    public DialogService(SettingsService settingsService)
+    public DialogService(SettingsService settingsService, FileAssociationService fileAssociations,
+                         FileBrowserService? fileBrowser = null)
     {
         _settingsService = settingsService;
+        _fileAssociations = fileAssociations;
+        _fileBrowser = fileBrowser ?? new FileBrowserService();
     }
 
     private static readonly string[] ArchivePatterns =
@@ -355,12 +360,23 @@ public sealed class DialogService
         return vm.Confirmed ? vm.Password : null;
     }
 
+    public async Task<FileBrowserResult> ShowFileBrowserAsync(string? initialPath = null)
+    {
+        if (MainWindow == null)
+            return new(FileBrowserAction.Cancel, []);
+
+        var vm = new FileBrowserViewModel(_fileBrowser, initialPath);
+        var dialog = new FileBrowserDialog { DataContext = vm };
+        await ShowDialogAsync(dialog);
+        return new(vm.Action, vm.Confirmed ? vm.Selection.Select(item => item.FullPath).ToArray() : []);
+    }
+
     public async Task<SettingsViewModel?> ShowSettingsAsync()
     {
         if (MainWindow == null)
             return null;
 
-        var vm = new SettingsViewModel(_settingsService);
+        var vm = new SettingsViewModel(_settingsService, _fileAssociations);
         var dialog = new SettingsDialog { DataContext = vm };
         await ShowDialogAsync(dialog);
         return vm;

@@ -9,7 +9,7 @@ public class MainViewModelTests
     private readonly MainViewModel _sut = new(
         new Services.ArchiveService(),
         new Services.PreviewService(),
-        new Services.DialogService(SettingsServiceTemp()),
+        new Services.DialogService(SettingsServiceTemp(), new Services.FileAssociationService()),
         new Arcana.App.Icons.IconThemeService(new Arcana.App.Icons.DefaultIconProvider(), SettingsServiceTemp()),
         new Arcana.App.Icons.DefaultIconProvider(),
         SettingsServiceTemp(),
