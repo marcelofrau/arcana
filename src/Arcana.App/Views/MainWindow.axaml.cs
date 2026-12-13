@@ -1,7 +1,9 @@
 using System;
 using System.IO;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Threading;
+using Arcana.App.Controls;
 using Arcana.App.Services;
 using Arcana.App.ViewModels;
 using Serilog;
@@ -90,6 +92,33 @@ public partial class MainWindow : Window
     private void OnThemeChanged(object? sender, EventArgs e)
     {
         ApplyThemeIcon();
+    }
+
+    private void OnToolbarDragOver(object? sender, DragEventArgs e)
+    {
+        e.DragEffects = DropPathHelper.GetLocalPaths(e.DataTransfer).Count > 0
+            ? DragDropEffects.Copy
+            : DragDropEffects.None;
+    }
+
+    private async void OnToolbarDrop(object? sender, DragEventArgs e)
+    {
+        var paths = DropPathHelper.GetLocalPaths(e.DataTransfer);
+        if (paths.Count == 0 || DataContext is not MainViewModel vm)
+            return;
+
+        Log.Information("Toolbar drop opening {Path} ({Count} file(s) received)", paths[0], paths.Count);
+        if (paths.Count > 1)
+            Log.Warning("Toolbar drop received {Count} files; Arcana currently opens only {Path}", paths.Count, paths[0]);
+
+        try
+        {
+            await vm.OpenPathAsync(paths[0]);
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Could not open toolbar-dropped file {Path}", paths[0]);
+        }
     }
 
     private void ApplyThemeIcon()

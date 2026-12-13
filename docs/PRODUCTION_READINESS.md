@@ -30,9 +30,13 @@ This is an active hardening release, not a claim of feature parity with WinRAR, 
 
 `build/build-release.ps1 -Version 0.1.0 -Installer` publishes Windows portable ZIP and a per-user installer (requires Inno Setup 6). Installer tasks offer file associations and Explorer context-menu entries without replacing the user's default ZIP application.
 
+The Windows GUI can register Arcana per user from **Settings > Archive file associations (ZIP, RAR, 7z)**. Registration adds Arcana to **Open with** without administrator rights or silently changing defaults. The same screen opens Windows **Default apps**, where the user must select Arcana for each format. The **Open with** registration can be removed from Settings; the handler key is retained so an existing Windows default is not broken. Choosing another default remains a Windows user action.
+
 `bash build/build-release.sh 0.1.0 x64` publishes the portable ZIP plus a Debian package on Linux or an application bundle/DMG on macOS. Architecture may be `x64` or `arm64`.
 
 The GUI accepts `archive-path`, `--extract archive-path`, and `--create file-or-folder ...`. Linux installs `arcana` (CLI) and `arcana-gui` (desktop).
+
+The desktop **Browse** command provides a multi-select filesystem browser with drive navigation and context actions for opening, adding to the current archive, extracting one or more archives, and testing archives. Batch extraction uses one destination subfolder per archive and reports partial failures. Encrypted batch operations require a visible follow-up by opening each archive interactively when password entry is needed.
 
 Public Windows signing and macOS Developer ID/notarization require the publisher's certificates and credentials. macOS packaging currently uses ad-hoc signing for local testing. Cross-platform installers and file associations must be exercised on their target systems before a stable release.
 

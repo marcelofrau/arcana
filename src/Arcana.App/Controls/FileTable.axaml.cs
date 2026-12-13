@@ -234,17 +234,7 @@ public partial class FileTable : UserControl
     {
         if (DataContext is not MainViewModel vm || vm.Archive.Archive == null)
             return;
-        if (!e.DataTransfer.Formats.Contains(DataFormat.File))
-            return;
-
-        var files = Avalonia.Input.DataTransferExtensions.TryGetFiles(e.DataTransfer);
-        if (files is not { Length: > 0 })
-            return;
-
-        var paths = files
-            .Select(f => f.TryGetLocalPath() ?? f.Path.LocalPath)
-            .Where(p => !string.IsNullOrWhiteSpace(p))
-            .ToList();
+        var paths = DropPathHelper.GetLocalPaths(e.DataTransfer);
         if (paths.Count == 0)
             return;
 

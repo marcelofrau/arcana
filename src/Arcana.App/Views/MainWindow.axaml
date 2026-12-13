@@ -45,8 +45,8 @@
                     <MenuItem Header="{l:Loc Key=menu.file.openRecentClear}" Command="{Binding ClearRecentCommand}"/>
                 </MenuItem>
                 <MenuItem Header="{l:Loc Key=menu.file.openArchiveWith}" Command="{Binding OpenArchiveWithCommand}" IsEnabled="False" ToolTip.Tip="{l:Loc Key=common.notSupported}"/>
-                <MenuItem Header="{l:Loc Key=menu.file.browse}" Command="{Binding BrowseCommand}" IsEnabled="False" ToolTip.Tip="{l:Loc Key=common.notSupported}"/>
-                <MenuItem Header="{l:Loc Key=menu.file.changeDrive}" Command="{Binding ChangeDriveCommand}" IsEnabled="False" ToolTip.Tip="{l:Loc Key=common.notSupported}"/>
+                <MenuItem Header="{l:Loc Key=menu.file.browse}" Command="{Binding BrowseCommand}"/>
+                <MenuItem Header="{l:Loc Key=menu.file.changeDrive}" Command="{Binding ChangeDriveCommand}"/>
                 <Separator/>
                 <MenuItem Header="{l:Loc Key=menu.file.addToArchive}" Command="{Binding AddToArchiveCommand}" InputGesture="Alt+A">
                     <MenuItem.Icon>
@@ -308,7 +308,8 @@
             </MenuItem>
         </Menu>
 
-        <Border Grid.Row="1" Classes="toolbar" Padding="6,3" IsVisible="{Binding ToolbarVisible}" ClipToBounds="True">
+        <Border Grid.Row="1" Classes="toolbar" Padding="6,3" IsVisible="{Binding ToolbarVisible}" ClipToBounds="True"
+                DragDrop.AllowDrop="True" DragDrop.DragOver="OnToolbarDragOver" DragDrop.Drop="OnToolbarDrop">
             <Grid>
                 <ItemsControl ItemsSource="{Binding Toolbar}">
                     <ItemsControl.ItemsPanel>

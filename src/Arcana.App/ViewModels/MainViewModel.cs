@@ -1088,6 +1088,67 @@ public partial class MainViewModel : ObservableObject
         _recent.RebindCommands(_ => OpenRecentCommand);
     }
 
+    private async Task ExtractBatchAsync(IReadOnlyList<string> paths, bool chooseDestination)
+    {
+        var archives = paths.Where(File.Exists).ToArray();
+        if (archives.Length == 0) return;
+
+        var destination = chooseDestination
+            ? await _dialogs.PickDirectoryAsync(T("msg.selectDest"))
+            : Path.GetDirectoryName(archives[0]);
+        if (string.IsNullOrWhiteSpace(destination)) return;
+
+        var failures = new List<string>();
+        foreach (var path in archives)
+        {
+            var target = Path.Combine(destination, Path.GetFileNameWithoutExtension(path));
+            var completed = await RunProgressAsync(T("msg.busy.extracting"), false,
+                new FileInfo(path).Length, async (progress, ct) =>
+                {
+                    using var archive = await ArchiveFactory.OpenAsync(path, mode: AccessMode.Read, ct: ct, progress: progress);
+                    await ArchiveExtractor.ExtractAsync([archive.Vfs.Root], target, overwrite: false,
+                        progress, ct, preserveStructure: true,
+                        resolveConflict: conflict => Dispatcher.UIThread.InvokeAsync(() => _dialogs.ResolveConflictAsync(conflict)));
+                });
+            if (!completed) failures.Add(Path.GetFileName(path));
+            Log.Information("Batch extraction {Result} for {Path} to {Target}", completed ? "completed" : "cancelled or failed", path, target);
+        }
+
+        await _dialogs.ShowInfoAsync(T("msg.extractComplete"), failures.Count == 0
+            ? T("browser.batchExtractSuccess", archives.Length)
+            : T("browser.batchPartial", archives.Length - failures.Count, failures.Count, string.Join("\n", failures)));
+    }
+
+    private async Task TestBatchAsync(IReadOnlyList<string> paths)
+    {
+        var archives = paths.Where(File.Exists).ToArray();
+        if (archives.Length == 0) return;
+
+        var results = new List<(string Name, int Ok, int Failed, string? Error)>();
+        foreach (var path in archives)
+        {
+            var error = default(string);
+            var ok = 0;
+            var failed = 0;
+            var completed = await RunProgressAsync(T("msg.busy.testing"), false, new FileInfo(path).Length,
+                async (progress, ct) =>
+                {
+                    using var archive = await ArchiveFactory.OpenAsync(path, mode: AccessMode.Read, ct: ct, progress: progress);
+                    var testResults = await _archiveService.TestAsync(archive, archive.Vfs.Root, progress, ct);
+                    ok = testResults.Count(result => result.Success);
+                    failed = testResults.Count - ok;
+                });
+            if (!completed)
+                error = T("browser.batchTestFailed");
+            results.Add((Path.GetFileName(path), ok, failed, error));
+        }
+
+        var lines = results.Select(result => result.Error != null
+            ? $"{result.Name}: ERROR - {result.Error}"
+            : $"{result.Name}: {result.Ok} OK, {result.Failed} failed");
+        await _dialogs.ShowInfoAsync(T("msg.testResult"), string.Join("\n", lines));
+    }
+
     [RelayCommand]
     private async Task OrganizeFavorites()
     {
@@ -1143,9 +1204,40 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void OrganizeDefaults() { }
     [RelayCommand]
-    private void ChangeDrive() { }
+    private async Task ChangeDrive() => await Browse();
     [RelayCommand]
-    private void Browse() { }
+    private async Task Browse()
+    {
+        var initialPath = Path.GetDirectoryName(_currentPath) ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var result = await _dialogs.ShowFileBrowserAsync(initialPath);
+        var paths = result.Paths.Where(p => File.Exists(p) || Directory.Exists(p)).ToArray();
+        if (paths.Length == 0)
+            return;
+
+        switch (result.Action)
+        {
+            case FileBrowserAction.Open:
+                if (paths.Length > 1)
+                    Log.Warning("Browser open selected {Count} files; opening only {Path}", paths.Length, paths[0]);
+                await OpenPathAsync(paths[0]);
+                break;
+            case FileBrowserAction.AddToArchive:
+                if (!Archive.HasArchive)
+                    await _dialogs.ShowInfoAsync(T("msg.error"), T("browser.noArchiveOpen"));
+                else
+                    await AddFilesToArchiveAsync(paths);
+                break;
+            case FileBrowserAction.ExtractTo:
+                await ExtractBatchAsync(paths, chooseDestination: true);
+                break;
+            case FileBrowserAction.ExtractHere:
+                await ExtractBatchAsync(paths, chooseDestination: false);
+                break;
+            case FileBrowserAction.Test:
+                await TestBatchAsync(paths);
+                break;
+        }
+    }
     [RelayCommand]
     private void OptimizeImages() { }
     [RelayCommand]

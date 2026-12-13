@@ -1,0 +1,48 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Arcana.App.ViewModels"
+        xmlns:l="using:Arcana.App.Localization"
+        x:Class="Arcana.App.Views.Dialogs.FileBrowserDialog"
+        x:DataType="vm:FileBrowserViewModel"
+        Width="820" Height="560" MinWidth="640" MinHeight="420"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource AppSurfaceRaisedBrush}"
+        Title="{l:Loc Key=browser.title}">
+    <Grid RowDefinitions="Auto,*,Auto" Margin="14" RowSpacing="10">
+        <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="6">
+            <Button Content="←" Command="{Binding GoBackCommand}" ToolTip.Tip="{l:Loc Key=browser.back}"/>
+            <Button Grid.Column="1" Content="→" Command="{Binding GoForwardCommand}" ToolTip.Tip="{l:Loc Key=browser.forward}"/>
+            <Button Grid.Column="2" Content="↑" Command="{Binding GoUpCommand}" ToolTip.Tip="{l:Loc Key=browser.up}"/>
+            <TextBox Grid.Column="3" Text="{Binding CurrentPath, Mode=TwoWay}" KeyDown="OnPathKeyDown"/>
+            <ComboBox Grid.Column="4" Width="120" ItemsSource="{Binding Locations}"
+                      SelectionChanged="OnLocationChanged"/>
+        </Grid>
+
+        <DataGrid x:Name="FilesGrid" Grid.Row="1" ItemsSource="{Binding Items}"
+                  AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Extended"
+                  GridLinesVisibility="None" SelectionChanged="OnSelectionChanged"
+                  DoubleTapped="OnDoubleTapped">
+            <DataGrid.ContextMenu>
+                <ContextMenu>
+                    <MenuItem Header="{l:Loc Key=browser.open}" Click="OnOpenActionClick"/>
+                    <MenuItem Header="{l:Loc Key=browser.addToArchive}" Click="OnAddActionClick"/>
+                    <Separator/>
+                    <MenuItem Header="{l:Loc Key=browser.extractTo}" Click="OnExtractToActionClick"/>
+                    <MenuItem Header="{l:Loc Key=browser.extractHere}" Click="OnExtractHereActionClick"/>
+                    <MenuItem Header="{l:Loc Key=browser.test}" Click="OnTestActionClick"/>
+                </ContextMenu>
+            </DataGrid.ContextMenu>
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="{l:Loc Key=browser.name}" Binding="{Binding Name}" Width="2*"/>
+                <DataGridTextColumn Header="{l:Loc Key=browser.type}" Binding="{Binding Type}" Width="100"/>
+                <DataGridTextColumn Header="{l:Loc Key=browser.size}" Binding="{Binding SizeText}" Width="110"/>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button MinWidth="90" Classes="secondary" Content="{l:Loc Key=common.cancel}" Click="OnCancelClick"/>
+            <Button MinWidth="90" Classes="accent" Content="{l:Loc Key=browser.open}"
+                    Command="{Binding OpenCommand}" Click="OnOpenClick"/>
+        </StackPanel>
+    </Grid>
+</Window>
