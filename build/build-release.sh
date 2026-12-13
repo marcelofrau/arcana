@@ -80,8 +80,8 @@ EOF
 else
   APP="$STAGE/bundle/Arcana.app"
   mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-  cp -a "$STAGE/arcana" "$APP/Contents/MacOS/arcana"
-  cp -a "$STAGE/arcana-cli" "$APP/Contents/Resources/arcana-cli"
+  mv "$STAGE/arcana" "$APP/Contents/MacOS/arcana"
+  mv "$STAGE/arcana-cli" "$APP/Contents/Resources/arcana-cli"
   cp "$STAGE/LICENSE" "$STAGE/THIRD_PARTY_NOTICES.md" "$APP/Contents/Resources/"
   sed "s/@VERSION@/${VERSION%%[-+]*}/g" "$ROOT/build/macos/Info.plist" > "$APP/Contents/Info.plist"
   ICONSET="$STAGE/bundle/Arcana.iconset"
@@ -95,6 +95,11 @@ else
   plutil -lint "$APP/Contents/Info.plist"
   # shortcut: ad-hoc signing supports local testing; public releases need Developer ID and notarization.
   codesign --force --deep --sign - "$APP"
-  hdiutil create -ov -format UDZO -volname Arcana -srcfolder "$APP" "$DIST/Arcana-v$VERSION-$RID.dmg"
+  # hdiutil's automatic sizing can underestimate sparse files; use logical sizes plus filesystem headroom.
+  DMG_BYTES="$(find "$APP" -type f -exec stat -f '%z' {} + | awk '{ total += $1 } END { printf "%.0f", total }')"
+  DMG_MIB=$(( (DMG_BYTES + 1048575) / 1048576 + 256 ))
+  echo "DMG source: $DMG_BYTES bytes; image allocation: ${DMG_MIB} MiB"
+  df -h "$DIST"
+  hdiutil create -ov -format UDZO -size "${DMG_MIB}m" -volname Arcana -srcfolder "$APP" "$DIST/Arcana-v$VERSION-$RID.dmg"
 fi
 echo "Packages created for $RID"

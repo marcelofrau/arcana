@@ -34,3 +34,14 @@ Windows x64 and arm64 ZIPs were built. Windows x64 ran the smoke test and GUI ar
 opening test. Linux x64 GUI and CLI were cross-published from Windows and executed under
 WSL; both opened an AR fallback archive. The Linux packaging script, Windows installer,
 macOS packages, and non-native architectures still require native-platform verification.
+
+The first beta release workflow passed tests on Windows, Linux, and macOS. Packaging
+passed for both Linux architectures and macOS arm64, but failed in Windows verification
+because the runner did not provide `unzip`. The Windows check now uses PowerShell's
+ZIP reader instead.
+
+macOS x64 failed while copying into the DMG with `No space left on device`. The log did
+not establish whether the host disk or the image was full. Automatic image sizing can
+underestimate sparse files, so the script now uses logical file sizes and explicit
+headroom. It also logs host disk space. This change still needs a macOS runner test.
+See https://github.com/electron-userland/electron-builder/issues/8223.
