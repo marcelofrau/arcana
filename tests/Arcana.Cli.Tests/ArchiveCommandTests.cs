@@ -81,6 +81,36 @@ public class ArchiveCommandTests : IDisposable
     }
 
     [Fact]
+    public async Task ExtractWithoutOverwriteKeepsExistingFilesAndReportsSkipped()
+    {
+        var source = Path.Combine(_directory, "input.txt");
+        var zip = Path.Combine(_directory, "archive.zip");
+        var destination = Path.Combine(_directory, "out");
+        File.WriteAllText(source, "new content");
+        (await CompressCommand.Create().Parse([source, "-o", zip]).InvokeAsync()).Should().Be(0);
+        Directory.CreateDirectory(destination);
+        var extracted = Path.Combine(destination, "input.txt");
+        File.WriteAllText(extracted, "keep me");
+
+        var originalOut = Console.Out;
+        using var captured = new StringWriter();
+        Console.SetOut(captured);
+        try
+        {
+            Output.SetNoColor(true);
+            (await ExtractCommand.Create().Parse([zip, destination]).InvokeAsync()).Should().Be(0);
+        }
+        finally
+        {
+            Output.SetNoColor(false);
+            Console.SetOut(originalOut);
+        }
+
+        File.ReadAllText(extracted).Should().Be("keep me");
+        captured.ToString().Should().Contain("--overwrite").And.Contain("1 existing file(s) skipped");
+    }
+
+    [Fact]
     public async Task ExtractRejectsConflictingVerboseModes()
     {
         var exitCode = await ExtractCommand.Create()

@@ -46,7 +46,47 @@ public static class ExtractCommand
             using var archive = await Output.StartStatusAsync($"Opening [cyan]{Markup.Escape(Path.GetFileName(path))}[/]",
                 _ => ArchiveFactory.OpenAsync(path, r.GetValue(passwordOpt), ct: ct));
             ExtractResult? result = null;
-            var fileCount = archive.Vfs.EnumerateNodes().Count(n => n.Type == NodeType.File);
+            var overwrite = r.GetValue(overwriteOpt);
+            var fileCount = 0;
+            var conflicts = new List<string>();
+            var checkConflicts = !overwrite && Output.Console.Profile.Capabilities.Interactive
+                && !Console.IsInputRedirected && !Console.IsOutputRedirected;
+            foreach (var node in archive.Vfs.EnumerateNodes())
+            {
+                if (node.Type != NodeType.File) continue;
+                fileCount++;
+                if (!checkConflicts || node.FullPath.Length == 0) continue;
+                try
+                {
+                    var target = ArchiveExtractor.GetDestinationPath(output, node.FullPath);
+                    if (File.Exists(target)) conflicts.Add(target);
+                }
+                catch (Exception ex)
+                {
+                    Log.Debug(ex, "Skipping conflict pre-scan for {Path}", node.FullPath);
+                    conflicts.Clear();
+                    checkConflicts = false;
+                }
+            }
+
+            Func<string, Task<ConflictDecision>>? resolveConflict = null;
+            if (conflicts.Count > 0)
+            {
+                var action = PromptConflictDecision(conflicts, output);
+                Log.Information("Extraction conflict decision: {Action} for {Count} existing file(s)", action, conflicts.Count);
+                switch (action)
+                {
+                    case ConflictAction.Cancel:
+                        Output.Warning("Extraction cancelled.");
+                        return 130;
+                    case ConflictAction.Replace:
+                        overwrite = true;
+                        break;
+                    case ConflictAction.Rename:
+                        resolveConflict = _ => Task.FromResult(new ConflictDecision(ConflictAction.Rename, true));
+                        break;
+                }
+            }
 
             await Output.StartProgressAsync($"Extracting [cyan]{Markup.Escape(Path.GetFileName(path))}[/] [dim](progress by file)[/]",
                 async ctx =>
@@ -56,8 +96,8 @@ public static class ExtractCommand
                     try
                     {
                         result = listing is null
-                            ? await ArchiveExtractor.ExtractAsync([archive.Vfs.Root], output, r.GetValue(overwriteOpt), progress, ct)
-                            : await ArchiveExtractor.ExtractAsync([archive.Vfs.Root], output, listing.Report, r.GetValue(overwriteOpt), progress, ct);
+                            ? await ArchiveExtractor.ExtractAsync([archive.Vfs.Root], output, overwrite, progress, ct, resolveConflict: resolveConflict)
+                            : await ArchiveExtractor.ExtractAsync([archive.Vfs.Root], output, listing.Report, overwrite, progress, ct, resolveConflict: resolveConflict);
                         task.Description = Output.FileProgressDescription(fileCount, fileCount, "Complete");
                         task.Value = 100;
                     }
@@ -72,12 +112,37 @@ public static class ExtractCommand
                     }
                 }, listing is null ? null : listing.Render);
 
-            Log.Information("Extract complete: {Extracted} extracted, {Skipped} skipped", result!.Extracted + result.Overwritten, result.Skipped);
-            Output.Success($"Extracted [cyan]{result.Extracted + result.Overwritten}[/] files to [cyan]{Markup.Escape(output)}[/]; skipped {result.Skipped}");
+            var written = result!.Extracted + result.Overwritten;
+            Log.Information("Extract complete: {Extracted} extracted, {Skipped} skipped", written, result.Skipped);
+            if (written == 0 && result.Skipped > 0)
+                Output.Warning($"Extracted 0 files to [cyan]{Markup.Escape(output)}[/]: {result.Skipped} existing file(s) skipped. Use --overwrite to replace them.");
+            else
+                Output.Success($"Extracted [cyan]{written}[/] files to [cyan]{Markup.Escape(output)}[/]; skipped {result.Skipped}");
             return 0;
         });
 
         return command;
+    }
+
+    private static ConflictAction PromptConflictDecision(IReadOnlyList<string> conflicts, string destination)
+    {
+        var sample = string.Join(", ", conflicts.Take(3).Select(p => Path.GetRelativePath(destination, p)));
+        if (conflicts.Count > 3) sample += $", +{conflicts.Count - 3} more";
+        var choice = Output.Console.Prompt(
+            new SelectionPrompt<string>()
+                .Title($"[yellow]{conflicts.Count} existing file(s) in destination:[/] {Markup.Escape(sample)}\nWhat should happen?")
+                .AddChoices(
+                    "Skip existing files",
+                    "Overwrite existing files",
+                    "Keep both (rename extracted files)",
+                    "Cancel extraction"));
+        return choice switch
+        {
+            "Overwrite existing files" => ConflictAction.Replace,
+            "Keep both (rename extracted files)" => ConflictAction.Rename,
+            "Skip existing files" => ConflictAction.Skip,
+            _ => ConflictAction.Cancel,
+        };
     }
 
 }
