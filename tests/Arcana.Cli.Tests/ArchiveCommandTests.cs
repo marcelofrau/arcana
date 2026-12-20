@@ -107,7 +107,8 @@ public class ArchiveCommandTests : IDisposable
         }
 
         File.ReadAllText(extracted).Should().Be("keep me");
-        captured.ToString().Should().Contain("--overwrite").And.Contain("1 existing file(s) skipped");
+        var output = System.Text.RegularExpressions.Regex.Replace(captured.ToString(), @"\s+", " ");
+        output.Should().Contain("--overwrite").And.Contain("1 existing file(s) skipped");
     }
 
     [Fact]
