@@ -184,6 +184,26 @@ public class SevenZipEngineTests
         act.Should().Throw<Exception>();
     }
 
+    [Fact]
+    public async Task EmptyFile_ShouldNotBeReportedAsEncrypted()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"arcana-empty-7z-{Guid.NewGuid():N}.7z");
+        using var archive = CreateArchive(new Dictionary<string, byte[]> { ["__init__.py"] = [], ["data.bin"] = [42] });
+        try
+        {
+            await ArchiveWriter.SaveAsync(archive, path, new CompressionOptions { Format = CompressionFormat.SevenZip });
+            using var opened = await ArchiveFactory.OpenAsync(path);
+            opened.IsEncrypted.Should().BeFalse();
+            opened.Entries.Should().HaveCount(2).And.OnlyContain(e => !e.IsEncrypted);
+            using var content = opened.Vfs.FindNode("__init__.py")!.OpenRead();
+            content.ReadByte().Should().Be(-1);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     private static Archive CreateArchive(Dictionary<string, byte[]> files)
     {
         var vfs = new VirtualFileSystem();

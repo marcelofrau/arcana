@@ -125,7 +125,9 @@ arcana hash <file>... [options]
 | Option | Alias | Default | Description |
 |---|---|---|---|
 | `-a, --algorithm` | | `SHA256` | MD5, SHA1, SHA256, SHA512 (case-insensitive) |
-| `--verify <file>` | | | File containing expected checksums to verify against |
+| `--verify <hash or file>` | | | Expected hash (one input file), or a file with checksums to verify against |
+
+Exits with code 1 when a hash does not match, a file is missing, or no checksum was found.
 
 ```shell
 arcana hash setup.exe -a sha256
@@ -160,7 +162,7 @@ arcana join <parts>... [options]
 
 | Option | Alias | Default | Description |
 |---|---|---|---|
-| `-o, --output` | | `output` | Output file path |
+| `-o, --output` | | `output` | Output file path. An existing directory restores the original file name there, without overwriting |
 
 Parts are auto-discovered when one part is given (`AutoDiscoverParts`).
 

@@ -59,7 +59,9 @@ public class SevenZipEngine : IArchiveFormat
             {
                 ct.ThrowIfCancellationRequested();
                 var key = entry.Key ?? "";
-                if (entry.IsEncrypted && Password == null)
+                // Empty files have no 7z folder, which SharpCompress reports as encrypted.
+                var encrypted = entry.IsEncrypted && entry.Size > 0;
+                if (encrypted && Password == null)
                     throw new SharpCompress.Common.CryptographicException("Password required.");
 
                 if (entry.IsDirectory)
@@ -84,7 +86,7 @@ public class SevenZipEngine : IArchiveFormat
                         catch (Exception ex) { gate.Release(); _log.Warning(ex, "Could not open 7z entry {Path}", key); throw; }
                     });
                     node.OriginalSize = entry.Size;
-                    node.Crc32 = entry.IsEncrypted && entry.Crc == 0 ? null : (uint)entry.Crc;
+                    node.Crc32 = encrypted && entry.Crc == 0 ? null : (uint)entry.Crc;
                     node.LastModified = NormalizeTimestamp(entry.LastModifiedTime);
 
                     entries.Add(new ArchiveEntry
@@ -94,7 +96,7 @@ public class SevenZipEngine : IArchiveFormat
                         Size = entry.Size,
                         CompressedSize = entry.CompressedSize,
                         Crc32 = (uint)entry.Crc,
-                        IsEncrypted = entry.IsEncrypted,
+                        IsEncrypted = encrypted,
                         IsDirectory = false,
                         LastModified = NormalizeTimestamp(entry.LastModifiedTime),
                     });
@@ -129,7 +131,7 @@ public class SevenZipEngine : IArchiveFormat
                 FormatEngine = this,
                 Entries = entries,
                 Vfs = vfs,
-                IsEncrypted = sevenZip.IsEncrypted || !ReferenceEquals(readStream, stream),
+                IsEncrypted = entries.Any(e => e.IsEncrypted) || !ReferenceEquals(readStream, stream),
                 Password = Password,
                 SourcePaths = sevenZip.Volumes.Select(v => v.FileName).OfType<string>().Select(Path.GetFullPath).ToArray(),
             };

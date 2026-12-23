@@ -22,11 +22,14 @@ public static class Output
 
     private static IAnsiConsole CreateConsole()
     {
-        return AnsiConsole.Create(new AnsiConsoleSettings
+        var console = AnsiConsole.Create(new AnsiConsoleSettings
         {
             ColorSystem = _noColor ? ColorSystemSupport.NoColors : ColorSystemSupport.Detect,
             Ansi = AnsiSupport.Detect,
         });
+        // Redirected output is read by scripts: never wrap a path or hash at 80 columns.
+        if (System.Console.IsOutputRedirected) console.Profile.Width = 4096;
+        return console;
     }
 
     private static Progress Progress

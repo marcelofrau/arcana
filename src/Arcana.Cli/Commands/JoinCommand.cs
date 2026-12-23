@@ -17,7 +17,7 @@ public static class JoinCommand
         var command = new Command("join", "Join split file parts");
 
         var partsArg = new Argument<string[]>("parts") { Description = "File parts, directory, or first part (e.g., file.001)" };
-        var outputOpt = new Option<string>("--output", "-o") { Description = "Output file path" };
+        var outputOpt = new Option<string>("--output", "-o") { Description = "Output file path, or an existing directory to restore the original name" };
 
         command.Add(partsArg);
         command.Add(outputOpt);
@@ -52,6 +52,18 @@ public static class JoinCommand
                     return 1;
                 }
                 parts = raw;
+            }
+
+            if (Directory.Exists(output))
+            {
+                var name = Regex.Replace(Path.GetFileName(parts[0]), @"\.\d{3,}$|\.part\d{3,}(?=(\.[^.]*)?$)", "");
+                output = Path.Combine(output, name);
+                Log.Debug("Output is a directory; joining into {Output}", output);
+                if (File.Exists(output))
+                {
+                    Output.Error($"File already exists: {output}. Pass a file path to -o to replace it.");
+                    return 1;
+                }
             }
 
             Log.Information("Join {PartCount} parts -> {Output}", parts.Length, output);

@@ -7,6 +7,9 @@ public static class LogConfig
 {
     public static LoggingLevelSwitch LevelSwitch { get; } = new(Serilog.Events.LogEventLevel.Warning);
 
+    /// <summary>When false, events carrying an exception go to the log file only.</summary>
+    public static bool ConsoleExceptions { get; set; } = true;
+
     public static string LogDirectory { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "Arcana", "logs");
@@ -17,8 +20,9 @@ public static class LogConfig
         var logFile = Path.Combine(LogDirectory, "arcana-.log");
         Log.Logger = new LoggerConfiguration()
             .MinimumLevel.ControlledBy(LevelSwitch)
-            .WriteTo.Console(standardErrorFromLevel: Serilog.Events.LogEventLevel.Verbose,
-                outputTemplate: "[{Timestamp:HH:mm:ss.fff} {Level:u3}] {Message:lj}{NewLine}{Exception}")
+            .WriteTo.Conditional(e => ConsoleExceptions || e.Exception == null, sink => sink.Console(
+                standardErrorFromLevel: Serilog.Events.LogEventLevel.Verbose,
+                outputTemplate: "[{Timestamp:HH:mm:ss.fff} {Level:u3}] {Message:lj}{NewLine}{Exception}"))
             .WriteTo.File(
                 logFile,
                 rollingInterval: RollingInterval.Day,

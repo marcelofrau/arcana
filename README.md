@@ -172,7 +172,7 @@ arcana-cli benchmark
 
 ```shell
 dotnet build src/Arcana.slnx
-dotnet test  src/Arcana.slnx   # 145 tests
+dotnet test  src/Arcana.slnx
 ```
 
 ## 📚 Documentation

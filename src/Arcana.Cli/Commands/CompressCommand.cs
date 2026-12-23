@@ -52,6 +52,7 @@ public static class CompressCommand
             catch (Exception ex)
             {
                 Log.Error(ex, "Failed to build archive: {Message}", ex.Message);
+                Output.Error(ex.Message);
                 return 1;
             }
             using var lifetime = archive;

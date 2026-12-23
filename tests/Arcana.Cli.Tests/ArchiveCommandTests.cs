@@ -134,5 +134,44 @@ public class ArchiveCommandTests : IDisposable
         new StreamReader(content).ReadToEnd().Should().Be("convert me");
     }
 
+    [Fact]
+    public async Task HashVerifyExitCodeReflectsResult()
+    {
+        var file = Path.Combine(_directory, "copy [1].txt");
+        var sums = Path.Combine(_directory, "sums.sha256");
+        File.WriteAllText(file, "abc");
+        const string good = "BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD";
+        var bad = new string('0', 64);
+        Task<int> Hash(params string[] args) => HashCommand.Create().Parse(args).InvokeAsync();
+
+        (await Hash(file)).Should().Be(0);
+        (await Hash(file, "--verify", good)).Should().Be(0);
+        (await Hash(file, "--verify", bad)).Should().Be(1);
+        (await Hash(file, "--verify", "ab12")).Should().Be(1);
+        (await Hash(file + ".missing")).Should().Be(1);
+
+        File.WriteAllText(sums, $"{good} *{file}\n");
+        (await Hash("--verify", sums)).Should().Be(0);
+        File.WriteAllText(sums, $"{good}  {file}\n{bad}  {file}\n");
+        (await Hash("--verify", sums)).Should().Be(1);
+        File.WriteAllText(sums, "");
+        (await Hash("--verify", sums)).Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData("data.2024.001", "data.2024")]
+    [InlineData("movie.part001.iso", "movie.iso")]
+    public async Task JoinIntoDirectoryRestoresOriginalName(string part, string expected)
+    {
+        var source = Path.Combine(_directory, part);
+        var output = Path.Combine(_directory, "joined");
+        Directory.CreateDirectory(output);
+        File.WriteAllText(source, "content");
+
+        (await JoinCommand.Create().Parse([source, "-o", output]).InvokeAsync()).Should().Be(0);
+        File.ReadAllText(Path.Combine(output, expected)).Should().Be("content");
+        (await JoinCommand.Create().Parse([source, "-o", output]).InvokeAsync()).Should().Be(1);
+    }
+
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 }
